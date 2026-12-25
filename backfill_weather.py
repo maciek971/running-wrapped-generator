@@ -26,10 +26,13 @@ import urllib.request
 from collections import defaultdict
 from datetime import timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
+from geo import World
 from lib_fit import load_runs
 from lib_merge import merge_runs
 from lib_strava import load_strava
+from lib_tz import fill_offsets
 
 HERE = Path(__file__).resolve().parent
 API = "https://archive-api.open-meteo.com/v1/archive"
@@ -104,6 +107,7 @@ def main():
     temps = [v["temp_c"] for v in have.values()]
     print(f"\n✓ {out_path} — {len(have)} runs with temperature, "
           f"range {min(temps):.1f}..{max(temps):.1f} °C")
+    fill_offsets(runs, World(), ZoneInfo(cfg.get("timezone", "Europe/Warsaw")))
     by_month = defaultdict(list)
     for r in runs:
         if r.id in have:
