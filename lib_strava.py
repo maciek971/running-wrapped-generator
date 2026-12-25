@@ -33,8 +33,7 @@ def _read_one(data: dict, *, track_step: int) -> Run | None:
         id=activity_id,
         name=(data.get("name") or None),
         start_time=start_time,
-        # fallback +1 (CET) matches lib_fit._local_offset when the offset is unknown
-        local_offset_h=int(data["utc_offset_h"]) if data.get("utc_offset_h") is not None else 1,
+        local_offset_h=int(data["utc_offset_h"]) if data.get("utc_offset_h") is not None else None,
         distance_km=dist_km,
         duration_s=float(data.get("duration_s") or 0),
         avg_hr=int(data["avg_hr"]) if data.get("avg_hr") else None,

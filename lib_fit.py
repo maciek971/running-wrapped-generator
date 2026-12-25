@@ -22,7 +22,7 @@ class Run:
     id: str
     name: str | None
     start_time: datetime          # UTC
-    local_offset_h: int           # wall-clock offset (e.g. +2)
+    local_offset_h: float | None  # wall-clock offset (e.g. +2); None = not recorded, see lib_tz
     distance_km: float
     duration_s: float
     avg_hr: int | None
@@ -34,11 +34,11 @@ class Run:
     source: str = "garmin"        # "garmin" | "strava" — for dedup preference + reporting
 
 
-def _local_offset(msgs) -> int:
+def _local_offset(msgs) -> int | None:
     act = (msgs.get("activity_mesgs") or [{}])[0]
     ts, lts = act.get("timestamp"), act.get("local_timestamp")
     if ts is None or lts is None:
-        return 1
+        return None
     ts_fit = ts.replace(tzinfo=timezone.utc).timestamp() - _FIT_EPOCH
     return round((lts - ts_fit) / 3600)
 

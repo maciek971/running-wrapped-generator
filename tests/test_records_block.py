@@ -1,3 +1,4 @@
+import generate
 from generate import build_records_block
 
 REC = {
@@ -99,3 +100,8 @@ def test_sprint_pace_value():
     b = _block()
     one_k = next(s for s in b["sprint"] if s["key"] == "1k")
     assert one_k["pace"] == "4:20"   # fmt_pace(259.97) rounds 19.97s -> 20
+
+
+def test_map_captions_decline_the_run_count():
+    assert [generate.runs_pl(n) for n in (1, 3, 5, 12, 23, 113, 574)] == [
+        "1 bieg", "3 biegi", "5 biegów", "12 biegów", "23 biegi", "113 biegów", "574 biegi"]

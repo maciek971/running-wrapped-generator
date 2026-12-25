@@ -23,6 +23,7 @@ from lib_fit import load_runs
 from lib_insights import build_briefing
 from lib_merge import merge_runs
 from lib_strava import load_strava
+from lib_tz import fill_offsets
 
 HERE = Path(__file__).resolve().parent
 ZONES = ["Z1", "Z2", "Z3", "Z4", "Z5"]
@@ -154,6 +155,16 @@ def zone_seconds(run, bounds):
     return {ZONES[i]: counts[i] * per for i in range(5)}
 
 
+def hours_by_year(runs):
+    """Local start hour per season: [{"year": 2025, "hours": [24 counts]}]. The all-time
+    clock hides a habit that moved, e.g. from six o'clock to five."""
+    by = defaultdict(lambda: [0] * 24)
+    for r in runs:
+        local = r.start_time + timedelta(hours=r.local_offset_h)
+        by[local.year][local.hour] += 1
+    return [{"year": y, "hours": by[y]} for y in sorted(by)]
+
+
 # ---------- home detection ----------
 def detect_home(runs):
     """Densest cluster of start points -> (lat, lon, count, member_runs)."""
@@ -237,6 +248,12 @@ def latlon_tracks(rs, step):
     return out
 
 
+def runs_pl(n):
+    """Polish noun agreement for map captions: 1 bieg, 23 biegi, 12 biegów."""
+    few = n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14)
+    return f"{n} {'bieg' if n == 1 else 'biegi' if few else 'biegów'}"
+
+
 def build_maps(runs, home, home_city):
     lat0, lon0 = home["lat"], home["lon"]
     near = [r for r in runs if r.start and haversine_km(r.start, (lat0, lon0)) < HOME_R]
@@ -248,7 +265,7 @@ def build_maps(runs, home, home_city):
     tr = latlon_tracks(recent, 7)
     if tr:
         maps.append({"id": "home", "title": f"{home_city} — Twój teren",
-                     "subtitle": f"{len(near)} biegów w sercu miasta", "tracks": tr})
+                     "subtitle": f"{runs_pl(len(near))} w sercu miasta", "tracks": tr})
     tr = latlon_tracks([longest], 3)
     if tr:
         maps.append({"id": "longest", "title": "Najdłuższy bieg",
@@ -279,7 +296,7 @@ def build_maps(runs, home, home_city):
         if tr:
             maps.append({"id": names[0] if names else "away",
                          "title": pre + (" · ".join(names) if names else "Wyjazd"),
-                         "subtitle": f"{len(cl['runs'])} biegów na wyjeździe", "tracks": tr})
+                         "subtitle": f"{runs_pl(len(cl['runs']))} na wyjeździe", "tracks": tr})
         if len(maps) >= 9:
             break
     return maps
@@ -317,6 +334,8 @@ def main():
     rec_path = cache / "records.json"
     rec_json = json.loads(rec_path.read_text()) if rec_path.exists() else None
     world = World(lang=cfg.get("lang", "pl"))
+    civil = ZoneInfo(cfg.get("timezone", "Europe/Warsaw"))
+    fill_offsets(runs, world, civil)
 
     # home + country
     home_result = detect_home(runs)
@@ -460,7 +479,6 @@ def main():
     # Calendar facts (moon phase, star sign, weekday, personal day) are about the
     # day the runner lived, not the UTC instant. For a 5 a.m. runner these agree,
     # but "agrees today" is not the same as "correct".
-    civil = ZoneInfo(cfg.get("timezone", "Europe/Warsaw"))
     for r in runs:
         r.wdate = r.start_time.replace(tzinfo=timezone.utc).astimezone(civil).date()
         r.pace_s = (r.duration_s / r.distance_km) if (r.duration_s and r.distance_km) else None
@@ -551,6 +569,7 @@ def main():
             fastest_year={"year": fastest_year["year"], "pace": fastest_year["pace"]},
             fallback_5k=best_at(4.8, 5.2), fallback_10k=best_at(9.5, 10.5)),
         "regions": regions, "poland": cmap, "weekday": weekday, "hours": hours,
+        "hours_by_year": hours_by_year(runs),
         "dist_hist": dist_hist, "dist_hist_year": dist_hist_year,
         "moon": moon_list, "fav_moon": fav_moon,
         "zodiac": sorted(zodiac_list, key=lambda z: -z["runs"]), "strongest_sign": strongest,
